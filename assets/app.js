@@ -23,6 +23,12 @@ const step=d=>{const a=set();show(a[(a.indexOf(cur)+d+a.length)%a.length])};
 slides.forEach(s=>s.onclick=()=>{if(!moved){set=shown;show(s)}});const dn=$$('.done button');dn.forEach(s=>s.onclick=()=>{set=()=>dn;show(s)});$('.x',lb).onclick=()=>lb.close();$('.p',lb).onclick=()=>step(-1);$('.n',lb).onclick=()=>step(1);
 lb.onclick=e=>{if(e.target===lb)lb.close()};lb.onkeydown=e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
 lb.onclose=()=>{if(set===shown)cur?.scrollIntoView({block:'nearest',inline:'center'})};light();
+if($(".loupe")){
+// loupe
+const lo=$('.loupe'),lens=$('.lens');lens.style.backgroundImage=`url("${lo.dataset.full}")`;
+lo.addEventListener('pointermove',e=>{const r=lo.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=2.4;Object.assign(lens.style,{left:x+'px',top:y+'px',opacity:1,backgroundSize:`${r.width*z}px ${r.height*z}px`,backgroundPosition:`${108-x*z}px ${108-y*z}px`})});
+lo.addEventListener('pointerleave',()=>lens.style.opacity=0);
+}
 // video: nothing is loaded from YouTube/Facebook until play
 $$('.vid').forEach(v=>v.onclick=()=>{const f=document.createElement('iframe');f.src=v.dataset.src;f.title=v.getAttribute('aria-label');f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.referrerPolicy='strict-origin-when-cross-origin';const d=document.createElement('div');d.className='vid';d.append(f);v.replaceWith(d)});
 // booking
