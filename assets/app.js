@@ -7,7 +7,7 @@ $$('.lang a').forEach(a=>a.addEventListener('click',()=>{if(location.hash)a.href
 if($('.track')){
 // gallery
 const track=$('.track'),slides=$$('button',track),shown=()=>slides.filter(s=>!s.hidden),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const light=()=>{const w=innerWidth,m=w/2;let best,bd=1e9;for(const s of shown()){const r=s.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-m);s.classList.toggle('on',r.left<m+w*.22&&r.right>m-w*.22);if(d<bd){bd=d;best=s}}best?.classList.add('on')};
+const light=()=>{const w=innerWidth,m=w/2,a=shown().map(s=>[s,s.getBoundingClientRect()]);let best,bd=1e9;for(const[s,r]of a){const d=Math.abs(r.left+r.width/2-m);if(d<bd){bd=d;best=s}}for(const[s,r]of a)s.classList.toggle('on',s===best||(r.left<m+w*.22&&r.right>m-w*.22))};
 let tick;track.addEventListener('scroll',()=>{cancelAnimationFrame(tick);tick=requestAnimationFrame(light)},{passive:true});addEventListener('resize',light);
 $$('.arrows button').forEach(b=>b.onclick=()=>track.scrollBy({left:b.dataset.d*innerWidth*.6,behavior:calm?'auto':'smooth'}));
 const filter=k=>{$$('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));slides.forEach(s=>s.hidden=k!=='all'&&!s.dataset.t.split(' ').includes(k));track.scrollLeft=0;light()};
@@ -24,10 +24,23 @@ slides.forEach(s=>s.onclick=()=>{if(!moved){set=shown;show(s)}});const dn=$$('.d
 lb.onclick=e=>{if(e.target===lb)lb.close()};lb.onkeydown=e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
 lb.onclose=()=>{if(set===shown)cur?.scrollIntoView({block:'nearest',inline:'center'})};light();
 if($(".loupe")){
-// loupe
-const lo=$('.loupe'),lens=$('.lens');lens.style.backgroundImage=`url("${lo.dataset.full}")`;
-lo.addEventListener('pointermove',e=>{const r=lo.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=2.4;Object.assign(lens.style,{left:x+'px',top:y+'px',opacity:1,backgroundSize:`${r.width*z}px ${r.height*z}px`,backgroundPosition:`${108-x*z}px ${108-y*z}px`})});
-lo.addEventListener('pointerleave',()=>lens.style.opacity=0);
+// loupe: a mouse just hovers; on touch the lens is always visible and can be dragged
+const lo=$('.loupe'),lens=$('.lens'),zi=new Image,Z=2.4;zi.alt='';zi.src=lo.dataset.full;lens.append(zi);
+let bx,cx,cy,grab=null,raf=0;const touch=matchMedia('(hover:none)').matches;
+const paint=()=>{raf=0;const h=lens.offsetWidth/2,b=lens.clientWidth/2;lens.style.transform=`translate3d(${cx-h}px,${cy-h}px,0)`;zi.style.transform=`translate3d(${b-cx*Z}px,${b-cy*Z}px,0)`};
+const put=(x,y)=>{cx=Math.max(0,Math.min(bx.width,x));cy=Math.max(0,Math.min(bx.height,y));raf||=requestAnimationFrame(paint)};
+const fit=()=>{const ox=bx?.width?cx/bx.width:.5,oy=bx?.height?cy/bx.height:.36;bx=lo.getBoundingClientRect();zi.style.width=bx.width*Z+'px';zi.style.height=bx.height*Z+'px';put(ox*bx.width,oy*bx.height)};
+new ResizeObserver(fit).observe(lo);if(touch)lens.style.opacity=1;
+lo.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;bx=lo.getBoundingClientRect();put(e.clientX-bx.left,e.clientY-bx.top);lens.style.opacity=1});
+lo.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&!touch)lens.style.opacity=0});
+// finger on the lens: always drags it. Elsewhere on the photo: tap, hold or sideways move brings the lens; a quick vertical swipe scrolls the page
+const LIFT=56;
+lo.addEventListener('touchstart',e=>{if(e.touches.length>1){grab=null;return}bx=lo.getBoundingClientRect();lens.style.opacity=1;const t=e.touches[0],x=t.clientX-bx.left,y=t.clientY-bx.top,on=Math.hypot(x-cx,y-cy)<lens.offsetWidth/2+12;grab={x:t.clientX,y:t.clientY,at:e.timeStamp,on,dx:on?cx-x:0,dy:on?cy-y:-LIFT}},{passive:true});
+lo.addEventListener('touchmove',e=>{if(!grab||e.touches.length>1)return;const t=e.touches[0];
+ if(!grab.on){const mx=Math.abs(t.clientX-grab.x),my=Math.abs(t.clientY-grab.y);if(my>mx&&e.timeStamp-grab.at<140){grab=null;return}grab.on=true}
+ if(!e.cancelable){grab=null;return}e.preventDefault();put(t.clientX-bx.left+grab.dx,t.clientY-bx.top+grab.dy)},{passive:false});
+lo.addEventListener('touchend',e=>{if(grab&&!grab.on){const t=e.changedTouches[0];put(t.clientX-bx.left,t.clientY-bx.top)}grab=null});
+lo.addEventListener('touchcancel',()=>grab=null);lo.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()});
 }
 // video: nothing is loaded from YouTube/Facebook until play
 $$('.vid').forEach(v=>v.onclick=()=>{const f=document.createElement('iframe');f.src=v.dataset.src;f.title=v.getAttribute('aria-label');f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.referrerPolicy='strict-origin-when-cross-origin';const d=document.createElement('div');d.className='vid';d.append(f);v.replaceWith(d)});
